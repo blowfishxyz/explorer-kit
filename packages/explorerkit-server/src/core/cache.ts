@@ -7,6 +7,8 @@ import { config } from "@/core/config";
 import { onTeardown } from "@/utils/teardown";
 
 const LRU_CACHE_MAX_ITEMS_COUNT = 200;
+// Keep idle Redis connections alive below Istio Envoy's 1h TCP idle timeout.
+const REDIS_PING_INTERVAL_MS = 60_000;
 
 type CacheMetricGauges = {
   hits: Gauge<string>;
@@ -89,6 +91,10 @@ function safeParse<T>(value: string | null): T | null {
 export async function createCache<T extends {}>(): Promise<MultiCache<T>> {
   const redisClient = createClient({
     url: config.REDIS_URL,
+    pingInterval: REDIS_PING_INTERVAL_MS,
+  });
+  redisClient.on("error", (err) => {
+    console.error("Redis client error", err);
   });
   await redisClient.connect();
 
